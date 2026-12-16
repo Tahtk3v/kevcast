@@ -14,7 +14,7 @@ including the Raspberry Pi 4/5 (64-bit). A plain web browser can also act as a p
 | Survives server outage at power-on | ✅ | ⚠️ needs HTTPS |
 | Self-healing (crash/hang/nightly refresh) | ✅ | – |
 | Screenshots in the admin | ✅ | – |
-| Weekly restart (Windows updates) | ✅ | – |
+| Weekly or daily restart (Windows updates) | ✅ | – |
 | Shows web pages that refuse to be embedded | ✅ | – (they stay blank) |
 | Zero-touch roll-out with `player.json` | ✅ | – |
 | Keeps the display awake | ✅ | Wake Lock API, if supported |
@@ -124,16 +124,18 @@ error while offline; consider a short duration for those.
 ## Weekly restart
 
 Screens that run for months need an occasional fresh start. On Windows, they also need restarts to install updates.
-Every screen with the Player app therefore restarts once a week. The default is **Sunday at 03:00**.
+Every screen with the Player app therefore restarts automatically: once a week (the default, **Sunday at 03:00**) or
+every day at a set time.
 
 | OS | What happens |
 |---|---|
 | **Windows** | The computer restarts, with a one-minute warning, so pending Windows updates get installed. KevCast Player starts again at sign-in. |
 | **macOS / Linux** | The player app restarts. To reboot the whole computer instead, set `rebootCommand` in [player.json](configuration.md#playerjson), e.g. `"sudo /sbin/reboot"` (needs a sudoers rule for the screen user). |
 
-- Set the day and time, or switch it off, **for all screens at once** under **Settings → General → Weekly restart of the
-  screens** (administrators). Screens pick up the change right away.
-- A screen can have its own time: **Displays → Settings → Weekly restart → Own time for this screen**. Choose *Like all
+- Set it **for all screens at once** under **Settings → General → Automatic restart of the screens** (administrators):
+  *Every* **day** or a day of the week, and the time; or untick *Restart automatically* to switch it off. Screens pick
+  up the change right away.
+- A screen can have its own time: **Displays → Settings → Automatic restart → Own time for this screen**. Choose *Like all
   screens* to follow the server setting again. *Use this for all screens* in Settings puts every screen back on it.
 - The player remembers the setting, so the restart also happens while the server is unreachable.
 - It runs within 30 minutes of the planned time, at most once that day.

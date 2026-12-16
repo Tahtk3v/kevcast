@@ -76,25 +76,31 @@ test('full flow', async () => {
   m = (await call('GET', '/api/player/manifest', null, H)).body;
   const single = m.playlists[`media:${ns.id}`];
   assert.deepStrictEqual([single.items.length, single.items[0].type, single.items[0].zoom, single.items[0].refreshSeconds], [1, 'web', 80, 300]);
-  assert.deepStrictEqual(m.display.maintenance, { weeklyRestart: true, day: 0, time: '03:00', custom: false }, 'follows the server setting');
+  assert.deepStrictEqual(m.display.maintenance, { weeklyRestart: true, every: 'week', day: 0, time: '03:00', custom: false }, 'follows the server setting');
 
   // Weekly restart settings are validated.
   await call('PATCH', `/api/displays/${d.id}`, { maintenance: { weeklyRestart: false, day: 9, time: 'soon' } });
   m = (await call('GET', '/api/player/manifest', null, H)).body;
-  assert.deepStrictEqual(m.display.maintenance, { weeklyRestart: false, day: 0, time: '03:00', custom: true });
+  assert.deepStrictEqual(m.display.maintenance, { weeklyRestart: false, every: 'week', day: 0, time: '03:00', custom: true });
   // One weekly restart for all screens (Settings): screens without their own follow it at once.
   const reg2 = (await call('POST', '/api/player/register', {})).body;
   await call('POST', '/api/displays/pair', { code: reg2.pairingCode, name: 'Second' });
   const s1 = (await call('PATCH', '/api/settings', { maintenance: { weeklyRestart: true, day: 2, time: '04:30' } })).body;
   assert.deepStrictEqual([s1.maintenance.day, s1.maintenance.time, s1.customRestarts], [2, '04:30', 1]);
   let m2 = (await call('GET', '/api/player/manifest', null, { 'x-display-token': reg2.token })).body;
-  assert.deepStrictEqual(m2.display.maintenance, { weeklyRestart: true, day: 2, time: '04:30', custom: false });
+  assert.deepStrictEqual(m2.display.maintenance, { weeklyRestart: true, every: 'week', day: 2, time: '04:30', custom: false });
   m = (await call('GET', '/api/player/manifest', null, H)).body;
   assert.strictEqual(m.display.maintenance.custom, true, 'a screen with its own time keeps it');
   // "Use this for all screens" clears the screens' own times.
   assert.strictEqual((await call('PATCH', '/api/settings', { restartForAll: true })).body.customRestarts, 0);
   m = (await call('GET', '/api/player/manifest', null, H)).body;
-  assert.deepStrictEqual(m.display.maintenance, { weeklyRestart: true, day: 2, time: '04:30', custom: false });
+  assert.deepStrictEqual(m.display.maintenance, { weeklyRestart: true, every: 'week', day: 2, time: '04:30', custom: false });
+  // A daily restart: every day at a set time (the day is then not used).
+  const daily = (await call('PATCH', '/api/settings', { maintenance: { weeklyRestart: true, every: 'day', day: 2, time: '05:15' } })).body.maintenance;
+  assert.deepStrictEqual([daily.every, daily.time], ['day', '05:15']);
+  m = (await call('GET', '/api/player/manifest', null, H)).body;
+  assert.strictEqual(m.display.maintenance.every, 'day');
+  assert.strictEqual((await call('PATCH', '/api/settings', { maintenance: { every: 'hourly' } })).body.maintenance.every, 'week', 'unknown = weekly');
   // A screen goes back to the server setting with maintenance: null.
   await call('PATCH', `/api/displays/${d.id}`, { maintenance: { weeklyRestart: true, day: 5, time: '01:00' } });
   await call('PATCH', `/api/displays/${d.id}`, { maintenance: null });

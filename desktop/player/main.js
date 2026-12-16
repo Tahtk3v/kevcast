@@ -180,11 +180,11 @@ function allowEmbeddingWebPages() {
 }
 
 // ---------------------------------------------------------------------------
-// Weekly restart (set per display in the Web Studio; default Sunday 03:00).
+// Scheduled restart, weekly or daily (set in the Web Studio; default Sunday 03:00).
 // Windows: the computer restarts, so pending Windows updates get installed.
 // macOS / Linux: the player app restarts (set "rebootCommand" in player.json to reboot the OS).
 // ---------------------------------------------------------------------------
-let maintenance = cfg.maintenance || { weeklyRestart: true, day: 0, time: '03:00' };
+let maintenance = cfg.maintenance || { weeklyRestart: true, every: 'week', day: 0, time: '03:00' };
 
 function checkWeeklyRestart() {
   if (!maintenance || !maintenance.weeklyRestart || cfg.weeklyRestart === false) return;
@@ -193,14 +193,14 @@ function checkWeeklyRestart() {
   const due = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm || 0, 0);
   const minutesLate = (now - due) / 60000;
   // Run within 30 minutes of the planned time (covers a computer that was briefly asleep).
-  if (now.getDay() !== Number(maintenance.day) || minutesLate < 0 || minutesLate > 30) return;
+  if ((maintenance.every !== 'day' && now.getDay() !== Number(maintenance.day)) || minutesLate < 0 || minutesLate > 30) return;
   const today = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
   if (config.load().lastWeeklyRestart === today) return; // already done today
   config.save({ lastWeeklyRestart: today });
-  console.log('[maintenance] weekly restart');
+  console.log(`[maintenance] ${maintenance.every === 'day' ? 'daily' : 'weekly'} restart`);
   allowQuit = true;
   if (process.platform === 'win32') {
-    execFile('shutdown.exe', ['/r', '/t', '60', '/c', 'KevCast weekly restart (installs updates)'], { windowsHide: true }, (err) => {
+    execFile('shutdown.exe', ['/r', '/t', '60', '/c', 'KevCast scheduled restart (installs updates)'], { windowsHide: true }, (err) => {
       if (err) relaunch(); // no permission to restart Windows: at least restart the player
     });
   } else if (cfg.rebootCommand) {
@@ -259,7 +259,7 @@ ipcMain.handle('player:info', () => ({ version: VERSION, platform: process.platf
 ipcMain.handle('player:cache-status', () => (cache ? cache.getStatus() : null));
 ipcMain.on('player:maintenance', (e, m) => {
   if (!m || typeof m !== 'object') return;
-  maintenance = { weeklyRestart: !!m.weeklyRestart, day: Number(m.day) || 0, time: String(m.time || '03:00') };
+  maintenance = { weeklyRestart: !!m.weeklyRestart, every: m.every === 'day' ? 'day' : 'week', day: Number(m.day) || 0, time: String(m.time || '03:00') };
   // Remember it, so the restart also happens when the server is unreachable.
   if (JSON.stringify(cfg.maintenance) !== JSON.stringify(maintenance)) cfg = config.save({ maintenance });
 });

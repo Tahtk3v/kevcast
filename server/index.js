@@ -87,7 +87,7 @@ function pruneScheduleTargets({ displayId, group }) {
   let changed = false;
   for (const d of db.list('displays')) {
     const m = d.maintenance;
-    if (m && m.weeklyRestart !== false && Number(m.day) === 0 && m.time === '03:00') { delete d.maintenance; changed = true; }
+    if (m && m.weeklyRestart !== false && m.every !== 'day' && Number(m.day) === 0 && m.time === '03:00') { delete d.maintenance; changed = true; }
   }
   if (changed) db.saveNow();
 })();
@@ -890,13 +890,15 @@ admin.get('/playlists/:id/preview', (req, res) => {
 });
 
 // Schedules -------------------------------------------------------------------
-const DEFAULT_MAINTENANCE = { weeklyRestart: true, day: 0, time: '03:00' };
+// `every`: 'week' (on `day`, 0 = Sunday) or 'day' (every day at `time`).
+const DEFAULT_MAINTENANCE = { weeklyRestart: true, every: 'week', day: 0, time: '03:00' };
 /** Weekly restart settings of a display (older displays get the default: Sunday 03:00). */
 /** How many approved screens have their own weekly restart. */
 const customRestarts = () => db.list('displays').filter((d) => d.approved && d.maintenance).length;
 function cleanMaintenance(m = {}, fallback = DEFAULT_MAINTENANCE) {
   return {
     weeklyRestart: m.weeklyRestart !== undefined ? !!m.weeklyRestart : fallback.weeklyRestart,
+    every: m.every === 'day' || m.every === 'week' ? m.every : fallback.every || 'week',
     day: Number.isInteger(m.day) && m.day >= 0 && m.day <= 6 ? m.day : fallback.day,
     time: /^\d{2}:\d{2}$/.test(m.time || '') ? m.time : fallback.time,
   };

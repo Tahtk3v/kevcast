@@ -2128,15 +2128,16 @@
 
   const DAY_NAMES = () => [t('Sunday'), t('Monday'), t('Tuesday'), t('Wednesday'), t('Thursday'), t('Friday'), t('Saturday')];
   /** "Every Sunday at 03:00" or "Off". */
-  const describeRestart = (m) => (m.weeklyRestart ? t('Every {day} at {time}', { day: DAY_NAMES()[m.day], time: m.time }) : t('Off'));
+  const describeRestart = (m) => (!m.weeklyRestart ? t('Off') : m.every === 'day' ? t('Every day at {time}', { time: m.time }) : t('Every {day} at {time}', { day: DAY_NAMES()[m.day], time: m.time }));
   /** On/off, day and time of a weekly restart, edited in place on `m`. */
   function restartFields(m) {
     const detail = h('div', { class: 'row wrap small', style: { gap: '8px', marginLeft: '26px' }, hidden: !m.weeklyRestart },
-      t('Every'), h('select', { style: { width: 'auto' }, onchange: (e) => (m.day = Number(e.target.value)) },
-        [0, 1, 2, 3, 4, 5, 6].map((n) => h('option', { value: n, selected: n === m.day }, DAY_NAMES()[n]))),
+      t('Every'), h('select', { style: { width: 'auto' }, onchange: (e) => { if (e.target.value === 'day') m.every = 'day'; else { m.every = 'week'; m.day = Number(e.target.value); } } },
+        h('option', { value: 'day', selected: m.every === 'day' }, t('day')),
+        [0, 1, 2, 3, 4, 5, 6].map((n) => h('option', { value: n, selected: m.every !== 'day' && n === m.day }, DAY_NAMES()[n]))),
       t('at'), h('input', { type: 'time', value: m.time, style: { width: 'auto' }, oninput: (e) => (m.time = e.target.value || '03:00') }));
     return h('div', { class: 'stack', style: { gap: '6px' } },
-      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: m.weeklyRestart, onchange: (e) => { m.weeklyRestart = e.target.checked; detail.hidden = !e.target.checked; } }), t('Weekly restart')),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: m.weeklyRestart, onchange: (e) => { m.weeklyRestart = e.target.checked; detail.hidden = !e.target.checked; } }), t('Restart automatically')),
       detail);
   }
 
@@ -2155,12 +2156,12 @@
     // A screen follows the server-wide setting (Settings → General) unless it has its own time.
     const serverRestart = state.overview?.maintenance || { weeklyRestart: true, day: 0, time: '03:00' };
     let ownRestart = !!d.maintenance?.custom;
-    s.maintenance = { weeklyRestart: true, day: 0, time: '03:00', ...(d.maintenance || serverRestart) };
+    s.maintenance = { weeklyRestart: true, every: 'week', day: 0, time: '03:00', ...(d.maintenance || serverRestart) };
     const ownFields = restartFields(s.maintenance);
     ownFields.hidden = !ownRestart;
     const followText = h('div', { class: 'muted small', style: { marginLeft: '2px' }, hidden: ownRestart }, describeRestart(serverRestart), t(' (for all screens, under Settings → General)'));
     const restartBox = h('div', { class: 'field' },
-      h('b', { class: 'small' }, t('Weekly restart')),
+      h('b', { class: 'small' }, t('Automatic restart')),
       segmented([['all', t('Like all screens')], ['own', t('Own time for this screen')]], ownRestart ? 'own' : 'all', (v) => { ownRestart = v === 'own'; ownFields.hidden = !ownRestart; followText.hidden = ownRestart; }),
       followText, ownFields,
       h('span', { class: 'hint' }, isApp(d)
@@ -2330,7 +2331,7 @@
     const me = state.session.user;
     const org = h('input', { value: state.session.orgName });
     const clock = { value: state.session.clockFormat || 'auto' };
-    const restart = { weeklyRestart: true, day: 0, time: '03:00', ...(o?.maintenance || {}) };
+    const restart = { weeklyRestart: true, every: 'week', day: 0, time: '03:00', ...(o?.maintenance || {}) };
     delete restart.custom;
     const customNote = () => (o?.customRestarts ? h('div', { class: 'alert', style: { margin: 0 } },
       tn(o.customRestarts, '{n} screen has its own time. ', '{n} screens have their own time. '),
@@ -2338,7 +2339,7 @@
         try {
           const r = await api('/settings', { method: 'PATCH', body: { maintenance: restart, restartForAll: true } });
           Object.assign(o, { maintenance: r.maintenance, customRestarts: r.customRestarts });
-          toast(t('All screens now use this weekly restart'), 'ok'); renderPage({ soft: true });
+          toast(t('All screens now use this restart time'), 'ok'); renderPage({ soft: true });
         } catch (e) { toast(e.message, 'err'); }
       } }, t('Use this for all screens'))) : null);
     const cur = h('input', { type: 'password', autocomplete: 'current-password' });
@@ -2352,7 +2353,7 @@
             h('label', { class: 'field' }, t('Organisation name'), h('span', { class: 'hint' }, t('Shown on idle screens')), org),
             h('div', { class: 'field' }, h('b', { class: 'small' }, t('Clock')), h('span', { class: 'hint' }, t('The same on every screen: the idle screen, the clock in the corner and weather and traffic slides. Automatic follows each screen’s language.')),
               segmented([['auto', t('Automatic')], ['24', t('24-hour (14:30)')], ['12', t('12-hour (2:30 PM)')]], clock.value, (v) => (clock.value = v))),
-            h('div', { class: 'field' }, h('b', { class: 'small' }, t('Weekly restart of the screens')),
+            h('div', { class: 'field' }, h('b', { class: 'small' }, t('Automatic restart of the screens')),
               h('span', { class: 'hint' }, t('For screens with the KevCast Player app: Windows restarts the computer so updates get installed; on macOS and Linux the app restarts. Applies to every screen that doesn’t have its own time.')),
               restartFields(restart), customNote()),
             h('div', {}, h('button', { class: 'btn primary', onclick: async () => {
