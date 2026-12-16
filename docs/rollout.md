@@ -65,8 +65,11 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
   "provisioningKey": "copy-from-settings",
   "group": "Floor 2"
 }
-'@ | Set-Content -Path "$dir\player.json" -Encoding UTF8
+'@ | ForEach-Object { [IO.File]::WriteAllText("$dir\player.json", $_, (New-Object Text.UTF8Encoding $false)) }
 ```
+This writes the file as UTF-8 **without** a byte order mark. Don't use `Set-Content -Encoding UTF8` or `Out-File` for
+it: in Windows PowerShell 5.1 (what Windows, Intune and Group Policy run) they add a BOM, which KevCast Player 0.9.2
+and older can't read, so they ignore the whole file.
 or with **Group Policy Preferences → Windows Settings → Files** (copy from a share to `%ProgramData%\KevCast\player.json`).
 
 **Recommended screen PC settings**
