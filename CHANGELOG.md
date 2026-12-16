@@ -4,6 +4,8 @@ All notable changes to KevCast are listed here. The format follows [Keep a Chang
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.9.2] - 2026-12-16
 ### Added
 - **Daily restart.** The automatic restart of the screens can now be *every day* at a set time, as well as once a week:
   choose **day** under *Every* in *Settings → General → Automatic restart of the screens*, or in a screen's own
