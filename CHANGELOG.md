@@ -4,6 +4,8 @@ All notable changes to KevCast are listed here. The format follows [Keep a Chang
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.9.3] - 2026-12-16
 ### Fixed
 - **KevCast Player ignored a `player.json` saved with a byte order mark** (as Notepad and PowerShell often do). It is
   read now, and a file that still can't be read (a JSON mistake) is named on the player's connect screen with the

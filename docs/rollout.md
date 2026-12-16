@@ -52,7 +52,7 @@ Settings in this file **override** what someone chooses on the screen itself. On
 
 **MSI**: `KevCast-Player-x.y.z-win-x64.msi` installs per machine and supports a silent install:
 ```powershell
-msiexec /i KevCast-Player-0.9.2-win-x64.msi /qn
+msiexec /i KevCast-Player-0.9.3-win-x64.msi /qn
 ```
 
 **player.json** with a small PowerShell script (Intune *Platform script*, SCCM, or a GPO startup script):
@@ -68,7 +68,7 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 '@ | ForEach-Object { [IO.File]::WriteAllText("$dir\player.json", $_, (New-Object Text.UTF8Encoding $false)) }
 ```
 This writes the file as UTF-8 **without** a byte order mark. Don't use `Set-Content -Encoding UTF8` or `Out-File` for
-it: in Windows PowerShell 5.1 (what Windows, Intune and Group Policy run) they add a BOM, which KevCast Player 0.9.2
+it: in Windows PowerShell 5.1 (what Windows, Intune and Group Policy run) they add a BOM, which KevCast Player 0.9.3
 and older can't read, so they ignore the whole file.
 or with **Group Policy Preferences → Windows Settings → Files** (copy from a share to `%ProgramData%\KevCast\player.json`).
 
@@ -81,7 +81,7 @@ or with **Group Policy Preferences → Windows Settings → Files** (copy from a
 ## Linux / Raspberry Pi: Ansible or a script
 
 ```bash
-sudo apt install ./KevCast-Player-0.9.2-linux-arm64.deb
+sudo apt install ./KevCast-Player-0.9.3-linux-arm64.deb
 sudo mkdir -p /etc/kevcast
 sudo tee /etc/kevcast/player.json >/dev/null <<'JSON'
 { "server": "http://signage.company.local:8080", "provisioningKey": "copy-from-settings", "group": "Warehouse" }
@@ -95,7 +95,7 @@ An Ansible example:
   tasks:
     - name: Install KevCast Player
       ansible.builtin.apt:
-        deb: /srv/packages/KevCast-Player-0.9.2-linux-arm64.deb
+        deb: /srv/packages/KevCast-Player-0.9.3-linux-arm64.deb
     - name: Configure KevCast Player
       ansible.builtin.copy:
         dest: /etc/kevcast/player.json
