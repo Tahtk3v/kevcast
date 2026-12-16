@@ -471,3 +471,30 @@ test('playlist items with a period (show from / until)', async () => {
   assert.strictEqual(items[0].until, saved.items[0].until);
   assert.strictEqual(items[1].from, saved.items[1].from);
 });
+
+test('player.json with a byte order mark, and provisioning after registering', async () => {
+  // Notepad / PowerShell save UTF-8 with a BOM; the Player app must still read it, and say so when a file is broken.
+  const { readJsonFile } = require('../desktop/common/config');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kevcast-cfg-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'bom.json'), '﻿{ "server": "http://kevcast:8080" }');
+    assert.deepStrictEqual(readJsonFile(path.join(dir, 'bom.json')), { data: { server: 'http://kevcast:8080' } });
+    fs.writeFileSync(path.join(dir, 'broken.json'), '{ "server": "http://kevcast:8080", }');
+    const broken = readJsonFile(path.join(dir, 'broken.json'));
+    assert.deepStrictEqual(broken.data, {});
+    assert.match(broken.error, /broken\.json/);
+    assert.deepStrictEqual(readJsonFile(path.join(dir, 'missing.json')), { data: {} });
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+
+  // A screen that registered without a key (pairing code) gets approved once it sends its player.json.
+  await call('POST', '/api/login', { username: 'sam', password: 'newpass1' });
+  const key = (await call('GET', '/api/overview')).body.provisioningKey;
+  const reg = (await call('POST', '/api/player/register', {})).body;
+  assert.strictEqual(reg.approved, false);
+  const H = { 'x-display-token': reg.token };
+  assert.strictEqual((await call('POST', '/api/player/provision', { provisioning: { key: 'x'.repeat(key.length) } }, H)).status, 403);
+  assert.strictEqual((await call('POST', '/api/player/provision', { provisioning: { key, name: 'Hal 2', group: 'Hallen' } }, H)).body.approved, true);
+  const d = (await call('GET', '/api/displays')).body.find((x) => x.id === reg.id);
+  assert.deepStrictEqual([d.approved, d.name, d.groups, d.pairingCode], [true, 'Hal 2', ['Hallen'], null]);
+  await call('DELETE', `/api/displays/${reg.id}`);
+});

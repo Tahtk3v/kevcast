@@ -34,6 +34,7 @@ if (!app.requestSingleInstanceLock()) {
 
 const config = createConfig(app, 'player');
 let cfg = config.load();
+if (cfg.machineError) console.error(`[config] player.json could not be read: ${cfg.machineError}`);
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 app.commandLine.appendSwitch('disable-features', 'HardwareMediaKeyHandling,MediaSessionService');
@@ -226,7 +227,7 @@ function showConnect(autoConnect) {
   openConnectWindow({
     appName: 'KevCast Player',
     intro: tr('This screen is not connected yet. Pick your KevCast server — after that, everything is managed from the admin.'),
-    hint: tr('Ctrl+Shift+K opens this screen again later.'),
+    hint: cfg.machineError ? tr('player.json could not be read ({error}). Check the file and restart KevCast Player.', { error: cfg.machineError }) : tr('Ctrl+Shift+K opens this screen again later.'),
     current: cfg.server,
     autoConnect,
     canCancel: !!win,

@@ -5,6 +5,16 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-16
+### Fixed
+- **KevCast Player ignored a `player.json` saved with a byte order mark** (as Notepad and PowerShell often do). It is
+  read now, and a file that still can't be read (a JSON mistake) is named on the player's connect screen with the
+  reason, instead of being ignored silently.
+- **The roll-out guide's PowerShell example wrote `player.json` with a BOM** in Windows PowerShell 5.1. It now writes
+  plain UTF-8.
+- **A screen that started once before its `player.json` was in place** stayed on its pairing code. It now sends the
+  provisioning key at its next start and is approved with the name, group and playlist from the file.
+
 ## [0.9.2] - 2026-12-16
 ### Added
 - **Daily restart.** The automatic restart of the screens can now be *every day* at a set time, as well as once a week:
