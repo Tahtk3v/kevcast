@@ -447,13 +447,26 @@ function provisioningKey() {
   return st.provisioningKey;
 }
 
+/** Does this player.json carry the server's provisioning key? */
+function validProvisioning(provisioning) {
+  const key = provisioning && String(provisioning.key || '');
+  return !!key && key.length === provisioningKey().length && crypto.timingSafeEqual(Buffer.from(key), Buffer.from(provisioningKey()));
+}
+/** Approve a display from its player.json: name, group and default playlist. */
+function applyProvisioning(d, provisioning) {
+  Object.assign(d, { approved: true, pairingCode: null });
+  if (provisioning.name) d.name = String(provisioning.name).slice(0, 100);
+  if (provisioning.group) d.groups = ensureGroups([...new Set([...(d.groups || []), provisioning.group])]);
+  const pl = provisioning.playlist && db.list('playlists').find((p) => p.name === provisioning.playlist || p.id === provisioning.playlist);
+  if (pl) d.defaultPlaylistId = pl.id;
+  db.save('displays');
+}
+
 app.post('/api/player/register', (req, res) => {
   const { resolution, userAgent, provisioning } = req.body || {};
   // Mass roll-out: a player installed with the server's provisioning key is approved
   // straight away (named after the device, placed in the configured group).
-  const key = provisioning && String(provisioning.key || '');
-  const auto = !!key && key.length === provisioningKey().length &&
-    crypto.timingSafeEqual(Buffer.from(key), Buffer.from(provisioningKey()));
+  const auto = validProvisioning(provisioning);
   // Drop stale unpaired registrations so the list stays clean.
   const cutoff = Date.now() - 7 * 24 * 3600 * 1000;
   for (const d of [...db.list('displays')]) {
@@ -476,13 +489,20 @@ app.post('/api/player/register', (req, res) => {
     ip: req.ip,
     lastSeen: new Date().toISOString(),
   });
-  if (auto) {
-    const pl = provisioning.playlist && db.list('playlists').find((p) => p.name === provisioning.playlist || p.id === provisioning.playlist);
-    if (pl) d.defaultPlaylistId = pl.id;
-    db.save('displays');
-  }
+  if (auto) applyProvisioning(d, provisioning);
   toAdmins('pairing', { id: d.id });
   res.json({ id: d.id, token: d.token, pairingCode: d.pairingCode, approved: d.approved });
+});
+
+// A player that registered before its player.json was in place (it shows a pairing code) sends the key later.
+app.post('/api/player/provision', playerAuth, (req, res) => {
+  const d = req.display;
+  if (d.approved) return res.json({ approved: true });
+  if (!validProvisioning(req.body?.provisioning)) return res.status(403).json({ error: 'Wrong provisioning key', approved: false });
+  applyProvisioning(d, req.body.provisioning);
+  toAdmins('pairing', { id: d.id });
+  toPlayer(d.id, 'approved', {});
+  res.json({ approved: true });
 });
 
 app.get('/api/player/manifest', playerAuth, (req, res) => {

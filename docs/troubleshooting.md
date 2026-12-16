@@ -69,6 +69,20 @@ Automatic discovery uses UDP broadcast on port 41234. It doesn't cross routers o
 - Or deploy a [`player.json`](rollout.md) with the `server` address.
 - Check that UDP 41234 is allowed inbound on the server's firewall.
 
+### The Player app ignores player.json
+KevCast Player reads `player.json` when it starts, so restart the app (or the computer) after changing it. Then check:
+- **The place and name.** `C:\ProgramData\KevCast\player.json` on Windows (`ProgramData` is a hidden folder),
+  `/Library/Application Support/KevCast/player.json` on macOS, `/etc/kevcast/player.json` on Linux. On Windows, make
+  sure it isn't called `player.json.txt`: turn on *View → File name extensions* in Explorer.
+- **The contents are valid JSON.** Double quotes, no comma after the last line, and backslashes doubled. Paste the file
+  into any JSON checker. Since 0.9.3 the connect screen says *player.json could not be read* with the line that's wrong;
+  older versions ignored a broken file without a word. Files saved by Notepad or PowerShell with a "BOM" are read since
+  0.9.3; on older versions save them as *UTF-8* without BOM (Notepad: *Save as → Encoding*).
+- **The key is current.** After **New key** in Settings, only the new key approves new screens.
+- **The screen started once before the file was there.** It then registered without a key and shows a pairing code.
+  Since 0.9.3 it approves itself with the key at its next start; on older versions enter its code under
+  **Displays → Add display**, or delete it there and restart the app.
+
 ### The screen shows a code but nothing happens after pairing
 - The code is entered in **Displays → Add display**. It isn't case-sensitive.
 - The screen should switch within a second. If not, it can't hold the live connection. Check proxies between the screen and the server; event streams must not be buffered (see [reverse proxy notes](installation.md#https-and-a-friendly-address-optional)). The screen also checks every 30 seconds.

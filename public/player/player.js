@@ -82,6 +82,13 @@
     }
     connectEvents();
     await refresh();
+    // Registered before player.json was in place (still showing a pairing code): send the provisioning key now.
+    if (manifest && manifest.display && !manifest.display.approved && window.kevcastNative?.provisioning) {
+      try {
+        const provisioning = await window.kevcastNative.provisioning();
+        if (provisioning) { const r = await api('/api/player/provision', { method: 'POST', body: JSON.stringify({ provisioning }) }); if (r.approved) await refresh(); }
+      } catch (e) { /* wrong key: keep showing the pairing code */ }
+    }
     setInterval(heartbeat, 30000);
     setTimeout(sendScreenshot, 20000);
     setInterval(evaluate, 5000); // pick up schedule changes (and short recurring items) quickly

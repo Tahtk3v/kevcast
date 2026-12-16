@@ -4,6 +4,12 @@ All notable changes to KevCast are listed here. The format follows [Keep a Chang
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Fixed
+- **KevCast Player ignored a `player.json` saved with a byte order mark** (as Notepad and PowerShell often do). It is
+  read now, and a file that still can't be read (a JSON mistake) is named on the player's connect screen with the
+  reason, instead of being ignored silently.
+- **A screen that started once before its `player.json` was in place** stayed on its pairing code. It now sends the
+  provisioning key at its next start and is approved with the name, group and playlist from the file.
 
 ## [0.9.2] - 2026-12-16
 ### Added

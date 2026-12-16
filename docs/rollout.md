@@ -30,6 +30,9 @@ From then on the screen is managed centrally like any other. You can rename it o
 ```
 Every key is described in the [configuration reference](configuration.md#playerjson).
 
+Save it as plain UTF-8 text (with or without BOM) and make sure it's valid JSON. If KevCast Player can't read it, its
+connect screen says why; see [troubleshooting](troubleshooting.md#the-player-app-ignores-playerjson).
+
 | OS | Path |
 |---|---|
 | Windows | `C:\ProgramData\KevCast\player.json` |

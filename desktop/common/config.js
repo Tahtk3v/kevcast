@@ -16,13 +16,19 @@ function machineDir() {
   return '/etc/kevcast';
 }
 
-function readJson(file) {
+/** A JSON file as an object; a missing or broken file gives {} (a broken one also sets `error`). */
+function readJsonFile(file) {
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch { return { data: {} }; }
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return {};
+    // Notepad and PowerShell often save UTF-8 with a byte order mark, which JSON.parse refuses.
+    const data = JSON.parse(text.replace(/^\uFEFF/, ''));
+    return { data: data && typeof data === 'object' && !Array.isArray(data) ? data : {} };
+  } catch (e) {
+    return { data: {}, error: `${file}: ${e.message}` };
   }
 }
+const readJson = (file) => readJsonFile(file).data;
 
 function createConfig(app, kind) {
   const userFile = path.join(app.getPath('userData'), 'config.json');
@@ -35,9 +41,11 @@ function createConfig(app, kind) {
   if (process.env.KEVCAST_SERVER) cli.server = cli.server || process.env.KEVCAST_SERVER;
 
   function load() {
-    const machine = readJson(machineFile);
+    const m = readJsonFile(machineFile);
+    const machine = m.data;
     const user = readJson(userFile);
-    return { ...user, ...machine, ...cli, managed: !!(machine.server || cli.server) };
+    // machineError: the deployed file exists but could not be read (shown on the screen, see the player).
+    return { ...user, ...machine, ...cli, managed: !!(machine.server || cli.server), machineError: m.error || null };
   }
   function save(patch) {
     const user = { ...readJson(userFile), ...patch };
@@ -48,4 +56,4 @@ function createConfig(app, kind) {
   return { load, save, userFile, machineFile };
 }
 
-module.exports = { createConfig };
+module.exports = { createConfig, readJsonFile };
