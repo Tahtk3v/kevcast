@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-16
+### Added
+- **Daily restart.** The automatic restart of the screens can now be *every day* at a set time, as well as once a week:
+  choose **day** under *Every* in *Settings → General → Automatic restart of the screens*, or in a screen's own
+  settings. Needs the KevCast Player app from this version on the screens; older Player apps keep restarting weekly.
+### Changed
+- Electron 45.5.0 and cross-spawn 7.1.2 for KevCast Player and Studio.
+
 ## [0.9.1] - 2026-11-24
 ### Added
 - **One weekly restart for all screens**, under *Settings → General* (administrators): on/off, day and time. Screens
