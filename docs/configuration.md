@@ -45,6 +45,7 @@ Machine-wide settings for KevCast Player. Create the file in:
 | `exitShortcut` | string | `"Alt+Q"` | The only key combination that closes the player. Uses [Electron accelerator syntax](https://www.electronjs.org/docs/latest/api/accelerator), e.g. `"Control+Alt+Shift+F12"`. |
 | `autostart` | boolean | `true` | Start the player when the user logs in |
 | `kiosk` | boolean | `true` | Use kiosk mode (no window chrome, harder to leave) |
+| `alwaysOnTop` | boolean | `true` | Keep the player in front of all other windows (pop-ups from Software Center/SCCM, updaters, dialogs) and take the front back when something else grabs it. `false` turns this off |
 | `windowed` | boolean | `false` | Run in a normal 1280×720 window instead of fullscreen (for testing) |
 | `nightlyReload` | `"HH:MM"` | `"04:00"` | Daily refresh time |
 | `disableGpu` | boolean | `false` | Turn off hardware acceleration (for some old or virtual GPUs that show a black screen) |

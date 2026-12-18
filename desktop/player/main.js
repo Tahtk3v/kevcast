@@ -90,6 +90,25 @@ function scheduleRetry() {
   retryTimer = setTimeout(() => win && !win.isDestroyed() && win.loadURL(playerUrl()), 10000);
 }
 
+// Always in front: pop-ups from other software (Software Center / SCCM, updaters, "restart your computer"
+// dialogs) must not cover the content. The player stays above other windows at the highest level and takes
+// the front back when another window steals it. "alwaysOnTop": false in player.json turns this off.
+let connectOpen = false;
+function keepOnTop() {
+  if (cfg.windowed || cfg.alwaysOnTop === false || !win) return;
+  const front = () => {
+    if (!win || win.isDestroyed() || allowQuit || connectOpen) return;
+    win.setAlwaysOnTop(true, 'screen-saver');
+    if (!win.isFocused()) { win.moveTop(); win.focus(); }
+  };
+  front();
+  // Some systems drop the flag when the window is shown or goes fullscreen: set it again then.
+  for (const ev of ['ready-to-show', 'show', 'enter-full-screen']) win.on(ev, () => setTimeout(front, 200));
+  setTimeout(front, 3000);
+  win.on('blur', () => setTimeout(front, 1500));
+  setInterval(front, 30000);
+}
+
 function createPlayerWindow() {
   const { bounds } = screen.getPrimaryDisplay();
   const windowed = !!cfg.windowed;
@@ -146,6 +165,7 @@ function createPlayerWindow() {
   win.on('session-end', () => { allowQuit = true; });
   // If something minimises or hides the window, bring it back.
   win.on('minimize', () => { if (!allowQuit && !cfg.windowed) setTimeout(() => win && win.restore(), 500); });
+  keepOnTop();
 
   win.on('closed', () => { win = null; });
   win.loadURL(playerUrl());
@@ -224,6 +244,9 @@ function nightlyRefresh() {
 }
 
 function showConnect(autoConnect) {
+  // Let the connect window (Ctrl+Shift+K) come in front of the player while it is open.
+  connectOpen = true;
+  if (win && !win.isDestroyed()) win.setAlwaysOnTop(false);
   openConnectWindow({
     appName: 'KevCast Player',
     intro: tr('This screen is not connected yet. Pick your KevCast server — after that, everything is managed from the admin.'),
@@ -238,7 +261,11 @@ function showConnect(autoConnect) {
       relaunch();
     },
     // Without a player window there is nothing to show; keep asking for a server.
-    onClosed: () => { if (!win && !allowQuit) setTimeout(() => showConnect(false), 300); },
+    onClosed: () => {
+      connectOpen = false;
+      if (win && !win.isDestroyed() && !cfg.windowed && cfg.alwaysOnTop !== false) win.setAlwaysOnTop(true, 'screen-saver');
+      if (!win && !allowQuit) setTimeout(() => showConnect(false), 300);
+    },
   });
 }
 

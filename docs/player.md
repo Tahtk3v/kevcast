@@ -9,6 +9,7 @@ including the Raspberry Pi 4/5 (64-bit). A plain web browser can also act as a p
 |---|---|---|
 | Finds the server automatically | ✅ | – (type the address) |
 | Fullscreen kiosk, starts at login | ✅ | Depends on the device |
+| Stays in front of pop-ups (Software Center, updaters, dialogs) | ✅ | – |
 | Can only be closed with **Alt+Q** | ✅ | – |
 | Whole schedule stored on the device for offline playback | ✅ on disk, including videos | ⚠️ needs HTTPS, images/slides only |
 | Survives server outage at power-on | ✅ | ⚠️ needs HTTPS |
@@ -93,6 +94,17 @@ Shutting down, restarting or logging off the computer always works; the player d
 > The player can't block operating-system key combinations such as Ctrl+Alt+Del or Win+L. To lock
 > down a screen PC completely, also use Windows *Assigned Access* or *Shell Launcher*, or a restricted
 > Linux user account.
+
+## Always in front
+
+The Player app keeps its window above all other windows. When another program opens a window over it (Software
+Center/SCCM, an updater, a "restart your computer" dialog), the player takes the front back within about two seconds,
+so the content stays visible. The connect window (Ctrl+Shift+K) is the exception while it is open.
+Set `"alwaysOnTop": false` in [player.json](configuration.md#playerjson) to switch this off, for example on a PC that
+is also used for other work.
+
+Windows' own notifications (toasts) are suppressed by Windows itself while a fullscreen app is in front, through
+*Focus assist / Do not disturb*. For SCCM, also see the [roll-out guide](rollout.md#windows-group-policy-intune-or-sccm).
 
 ## Offline playback
 

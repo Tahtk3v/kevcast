@@ -4,6 +4,11 @@ All notable changes to KevCast are listed here. The format follows [Keep a Chang
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+### Added
+- **KevCast Player stays in front of other windows.** Pop-ups from Software Center/SCCM, updaters or dialogs no longer
+  cover the content: the player keeps the top position and takes the front back within about two seconds when
+  something else grabs it. `"alwaysOnTop": false` in `player.json` switches it off. The roll-out guide lists the SCCM
+  settings that keep those pop-ups off the screens.
 
 ## [0.9.3] - 2026-12-16
 ### Fixed

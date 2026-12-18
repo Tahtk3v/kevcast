@@ -78,6 +78,13 @@ or with **Group Policy Preferences → Windows Settings → Files** (copy from a
 - Turn off Windows Update automatic restarts during opening hours.
 - Optional: *Assigned Access* (kiosk mode) or *Shell Launcher* with KevCast Player as the only app.
 
+**SCCM / Configuration Manager pop-ups.** KevCast Player stays in front of other windows and takes the front back when
+Software Center opens one, but it's tidier when they don't appear on the screens at all:
+- A *client settings* policy for the screen collection: **Computer Agent → Show notifications for new deployments: No**.
+- In deployments to screens: **User Experience → User notifications: Hide in Software Center and all notifications**.
+- A **maintenance window** outside opening hours, so installs and restarts happen at night (combine it with the daily
+  restart, see [KevCast Player](player.md#weekly-restart)).
+
 ## Linux / Raspberry Pi: Ansible or a script
 
 ```bash
