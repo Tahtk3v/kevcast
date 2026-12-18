@@ -153,6 +153,7 @@
         resolution: resolution(),
         nowPlaying: it ? { playlistId: current.key, name: it.name, slide: it.slide || null, slides: it.slides || null } : null,
         cache: cacheStatus,
+        app: appInfo,
       }),
     }).then((r) => {
       // Fallback when live events are blocked (e.g. by a proxy): notice pairing via the heartbeat.
@@ -164,6 +165,9 @@
   // which can capture the screen. In a plain browser this is simply skipped.
   const native = window.kevcastNative || null;
   let cacheStatus = null;
+  // Version and system of the Player app, for updates pushed from the server.
+  let appInfo = null;
+  if (native && native.info) native.info().then((i) => { appInfo = i && { version: i.version, platform: i.platform, arch: i.arch, hostname: i.hostname }; }).catch(() => {});
   if (native && native.cacheStatus) {
     native.cacheStatus().then((s) => { cacheStatus = s; }).catch(() => {});
     native.onCacheStatus((s) => { cacheStatus = s; });

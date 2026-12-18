@@ -33,6 +33,13 @@ fs.mkdirSync(UPLOAD_TMP, { recursive: true });
 fs.mkdirSync(SHOTS_DIR, { recursive: true });
 
 const db = new Database(DATA_DIR);
+const { createUpdates } = require('./updates');
+// Player updates pushed over SSH (Settings → Player updates; see server/updates.js).
+const updates = createUpdates({
+  dataDir: DATA_DIR, db, version: pkg.version,
+  userAgent: `KevCast/${pkg.version} (+https://github.com/tahtk3v/kevcast)`,
+  onChange: (d) => toAdmins('heartbeat', { id: d.id }),
+});
 
 // ---------------------------------------------------------------------------
 // Display groups. A display can belong to several groups (display.groups = [name]);
@@ -510,8 +517,19 @@ app.get('/api/player/manifest', playerAuth, (req, res) => {
 });
 
 app.post('/api/player/heartbeat', playerAuth, (req, res) => {
-  const { nowPlaying, resolution, cache } = req.body || {};
+  const { nowPlaying, resolution, cache, app: appInfo } = req.body || {};
   const d = req.display;
+  // The KevCast Player app reports its version and system (used for pushing updates).
+  if (appInfo && typeof appInfo === 'object') {
+    d.app = {
+      version: /^\d+\.\d+\.\d+$/.test(appInfo.version) ? appInfo.version : null,
+      platform: ['win32', 'linux', 'darwin'].includes(appInfo.platform) ? appInfo.platform : null,
+      arch: ['x64', 'arm64', 'ia32', 'arm'].includes(appInfo.arch) ? appInfo.arch : null,
+      hostname: String(appInfo.hostname || '').slice(0, 100) || null,
+    };
+    // Came back after an update: done.
+    if (d.update && ['restarting', 'installed'].includes(d.update.state) && d.app.version === d.update.version) d.update = { ...d.update, state: 'done', at: new Date().toISOString() };
+  }
   if (cache && typeof cache === 'object') {
     d.cache = { total: Number(cache.total) || 0, cached: Number(cache.cached) || 0, bytes: Number(cache.bytes) || 0, downloading: !!cache.downloading };
   }
@@ -1073,6 +1091,7 @@ admin.delete('/displays/:id', fullAccessOnly, (req, res) => {
   const id = req.params.id;
   toPlayer(id, 'unpaired', {});
   if (!db.remove('displays', id)) return bad(res, 'Not found', 404);
+  updates.forgetHostKey(id);
   fs.rmSync(path.join(SHOTS_DIR, `${id}.jpg`), { force: true });
   const removedSchedules = pruneScheduleTargets({ displayId: id });
   db.save('schedules');
@@ -1186,6 +1205,38 @@ admin.post('/schedules/bulk', (req, res) => {
   db.save('schedules');
   res.json({ ok: true, changed: list.length });
 });
+
+// Player updates (administrators) ---------------------------------------------
+admin.get('/player-updates', adminOnly, (req, res) => res.json({ accounts: updates.publicAccounts(), installers: updates.installers(), serverVersion: pkg.version }));
+admin.put('/player-updates/accounts', adminOnly, (req, res) => res.json(updates.setAccounts(req.body || {})));
+admin.post('/player-updates/github', adminOnly, async (req, res) => {
+  try { res.json(await updates.downloadFromGitHub(String(req.body?.version || 'latest'))); } catch (e) { bad(res, `Downloading from GitHub failed: ${e.message}`, 502); }
+});
+admin.post('/player-updates/upload', adminOnly, upload.array('files', 10), (req, res) => {
+  const added = []; const rejected = [];
+  for (const f of req.files || []) {
+    const name = Buffer.from(f.originalname, 'latin1').toString('utf8');
+    const p = updates.addUpload(f.path, name);
+    (p ? added : rejected).push(p ? p.file : name);
+  }
+  res.json({ added, rejected, installers: updates.installers() });
+});
+admin.delete('/player-updates/installers/:file', adminOnly, (req, res) => (updates.remove(req.params.file) ? res.json({ ok: true }) : bad(res, 'Not found', 404)));
+/** Update screens: { ids?, group?, all?, version: 'latest' | 'x.y.z', restart: true }. Runs in the background. */
+admin.post('/player-updates/push', adminOnly, (req, res) => {
+  const list = selectDisplays(req.body || {});
+  if (!list.length) return bad(res, 'Select at least one screen');
+  const opts = { version: /^\d+\.\d+\.\d+$/.test(req.body?.version) ? req.body.version : 'latest', restart: req.body?.restart !== false };
+  // A few at a time, so a big roll-out doesn't upload to every screen at once.
+  const queue = [...list];
+  for (const d of list) { d.update = { state: 'queued', version: opts.version, at: new Date().toISOString(), error: null }; }
+  db.save('displays');
+  const worker = async () => { while (queue.length) await updates.updateDisplay(queue.shift(), opts); };
+  for (let i = 0; i < 3; i++) worker();
+  toAdmins('heartbeat', {});
+  res.json({ ok: true, queued: list.length });
+});
+admin.post('/displays/:id/forget-host-key', adminOnly, (req, res) => { updates.forgetHostKey(req.params.id); res.json({ ok: true }); });
 
 // Settings --------------------------------------------------------------------
 admin.patch('/settings', adminOnly, (req, res) => {

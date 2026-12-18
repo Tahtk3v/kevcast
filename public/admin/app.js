@@ -1970,6 +1970,7 @@
     return [
       pageHead(t('Displays'), t('Tick screens to add them to a group or change many at once. Manage groups on the Groups page.'),
         approved.length ? h('button', { class: 'btn', onclick: () => sendDialog({}) }, icon('play'), t('Send to screens')) : null,
+        isAdmin() && approved.some(isApp) ? h('button', { class: 'btn', title: t('Install a new KevCast Player version on screens'), onclick: updatePlayersDialog }, icon('upload'), t('Update players')) : null,
         h('button', { class: 'btn primary', onclick: pairDialog }, icon('plus'), t('Add display'))),
       pending.length ? h('div', { class: 'alert' }, h('b', {}, tn(pending.length, '{n} screen is waiting to be connected.', '{n} screens are waiting to be connected.'), ' '), t('Click “Add display” and enter the code shown on the screen.')) : null,
       approved.length ? [
@@ -2114,6 +2115,7 @@
           ? h('a', { href: `#/playlists/${d.groupPlaylistId}`, title: t('A playlist with the same name as this screen’s group. Rename it to use the screen’s own default again.') }, t('▦ {v} (group)', { v: byId(state.playlists, d.groupPlaylistId)?.name || '' }))
           : playlistSelect(d.defaultPlaylistId, async (v) => { await api(`/displays/${d.id}`, { method: 'PATCH', body: { defaultPlaylistId: v } }); toast(t('Saved'), 'ok'); })),
         h('dt', {}, t('Screen')), h('dd', {}, d.resolution || '—', d.ip ? ` · ${d.ip.replace('::ffff:', '')}` : ''),
+        isApp(d) ? playerVersionInfo(d) : null,
         d.cache ? h('dt', {}, t('Offline')) : null,
         d.cache ? h('dd', { title: t('Media stored on the device, so it keeps playing if the server goes down') },
           d.cache.total && d.cache.cached >= d.cache.total ? h('span', { class: 'badge ok' }, t('Ready')) : h('span', { class: 'badge warn' }, d.cache.downloading ? t('Downloading') : t('Partial')),
@@ -2206,6 +2208,115 @@
   // ---------------------------------------------------------------------------
   // Settings
   // ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------
+  // Player updates: an account per OS, installers, and pushing them to screens over SSH.
+  // ---------------------------------------------------------------------------
+  const OS_LABEL = { win32: 'Windows', linux: 'Linux', darwin: 'macOS' };
+  async function loadPlayerUpdates() { state.playerUpdates = await api('/player-updates'); return state.playerUpdates; }
+  function playerUpdatesCard() {
+    const card = h('div', { class: 'card pad stack' }, h('h2', {}, t('Player updates')), h('div', { class: 'muted small' }, t('Loading…')));
+    const draw = (pu) => {
+      const acc = (os, label, userHint) => {
+        const a = pu.accounts[os];
+        const user = h('input', { value: a.user, placeholder: userHint, autocomplete: 'off' });
+        const pass = h('input', { type: 'password', autocomplete: 'new-password', placeholder: a.passwordSet ? t('Saved — leave empty to keep it') : '' });
+        const port = h('input', { type: 'number', min: 1, max: 65535, value: a.port, style: { width: '90px' } });
+        const win = os === 'windows';
+        // Windows: WinRM over HTTP (5985) or HTTPS (5986); reach screens by computer name (domain) or IP address.
+        const https = h('input', { type: 'checkbox', checked: !!a.https, onchange: () => { port.value = https.checked ? 5986 : 5985; } });
+        let connectBy = a.connectBy || 'name';
+        return { el: h('div', { class: 'fonts-box stack' }, h('b', {}, label),
+          h('div', { class: 'grid2' }, h('label', { class: 'field' }, t('User name'), user), h('label', { class: 'field' }, t('Password'), pass)),
+          win ? h('div', { class: 'field' }, h('b', { class: 'small' }, t('Connect by')),
+            segmented([['name', t('Computer name (domain)')], ['address', t('IP address')]], connectBy, (v) => { connectBy = v; })) : null,
+          h('div', { class: 'row wrap small', style: { gap: '14px' } },
+            h('label', { class: 'row' }, win ? t('WinRM port') : t('SSH port'), port),
+            win ? h('label', { class: 'check' }, https, t('HTTPS')) : null)),
+          value: () => (user.value.trim() ? { user: user.value.trim(), password: pass.value, port: Number(port.value) || (win ? 5985 : 22), ...(win ? { https: https.checked, connectBy } : {}) } : null) };
+      };
+      const win = acc('windows', t('Account for Windows screens'), 'DOMAIN\\kevcast-admin');
+      const lin = acc('linux', t('Account for Linux and Raspberry Pi screens'), 'pi');
+      const list = pu.installers.length ? h('div', { class: 'font-list' }, pu.installers.map((i) => h('div', { class: 'font-row' },
+        h('span', { class: 'font-name' }, `${i.version}`), h('span', {}, `${OS_LABEL[i.platform]} ${i.arch} · .${i.type} · ${fmtSize(i.size)}`), h('div', { class: 'spacer' }),
+        h('button', { class: 'btn sm ghost', title: t('Remove'), onclick: async () => { await api(`/player-updates/installers/${encodeURIComponent(i.file)}`, { method: 'DELETE' }); draw(await loadPlayerUpdates()); } }, icon('trash')))))
+        : h('div', { class: 'muted small' }, t('No installers yet. Download them from GitHub or upload them.'));
+      const fileIn = h('input', { type: 'file', multiple: true, accept: '.msi,.exe,.deb', hidden: true, onchange: async () => {
+        const fd = new FormData(); for (const f of fileIn.files) fd.append('files', f);
+        try {
+          const r = await (await fetch('/api/player-updates/upload', { method: 'POST', body: fd })).json();
+          if (r.rejected?.length) toast(t('Not a KevCast Player installer: {v}', { v: r.rejected.join(', ') }), 'err');
+          draw(await loadPlayerUpdates());
+        } catch (e) { toast(e.message, 'err'); }
+      } });
+      const ghBtn = h('button', { class: 'btn sm', onclick: async () => {
+        ghBtn.disabled = true; ghBtn.textContent = t('Downloading…');
+        try { const r = await api('/player-updates/github', { method: 'POST', body: { version: 'latest' } }); toast(t('Downloaded KevCast Player {v}', { v: r.version }), 'ok'); draw(await loadPlayerUpdates()); }
+        catch (e) { toast(e.message, 'err'); ghBtn.disabled = false; ghBtn.textContent = t('Download the latest from GitHub'); }
+      } }, icon('upload'), t('Download the latest from GitHub'));
+      card.replaceChildren(h('h2', {}, t('Player updates')),
+        h('p', { class: 'muted small', style: { margin: 0 } }, t('Update the KevCast Player app on screens from here, like Acronis or PDQ: the server connects to each screen with the account below and installs the new version. Windows screens over WinRM (PowerShell remoting) with an account in their local Administrators group; Linux screens over SSH with a user who may use sudo. The account stays on the server, encrypted; screens never get it.'), ' ',
+          h('a', { href: 'https://github.com/Tahtk3v/kevcast/blob/main/docs/player.md#updating-players-from-the-server', target: '_blank' }, t('How to set this up'))),
+        win.el, lin.el,
+        h('div', {}, h('button', { class: 'btn primary', onclick: async () => {
+          try { pu.accounts = await api('/player-updates/accounts', { method: 'PUT', body: { windows: win.value(), linux: lin.value() } }); toast(t('Saved'), 'ok'); draw(pu); } catch (e) { toast(e.message, 'err'); }
+        } }, t('Save accounts'))),
+        h('b', {}, t('Installers on the server')), list,
+        h('div', { class: 'row wrap' }, ghBtn, h('button', { class: 'btn sm', onclick: () => fileIn.click() }, icon('upload'), t('Upload installers…')), fileIn),
+        h('div', { class: 'muted small' }, t('Then choose Displays → Update players.')));
+    };
+    loadPlayerUpdates().then(draw).catch((e) => card.replaceChildren(h('h2', {}, t('Player updates')), h('div', { class: 'alert' }, e.message)));
+    return card;
+  }
+
+  /** Displays → Update players: which screens, which version, restart or not. */
+  async function updatePlayersDialog() {
+    const pu = await loadPlayerUpdates();
+    const versions = [...new Set(pu.installers.map((i) => i.version))];
+    if (!versions.length) { toast(t('Add installers first under Settings → Player updates'), 'err'); return go('#/settings'); }
+    const tx = { displays: [...selectedDisplays], groups: [] };
+    const count = h('span', { class: 'muted small' });
+    const apps = () => state.displays.filter((d) => d.approved && isApp(d));
+    const resolveIds = () => (!tx.displays.length && !tx.groups.length ? apps().map((d) => d.id)
+      : apps().filter((d) => tx.displays.includes(d.id) || KevSchedule.groupsOf(d).some((g) => tx.groups.includes(g))).map((d) => d.id));
+    const updateCount = () => { count.textContent = tn(resolveIds().length, '{n} screen with the Player app selected', '{n} screens with the Player app selected'); };
+    updateCount();
+    const version = h('select', { style: { width: 'auto' } }, h('option', { value: 'latest' }, t('Newest ({v})', { v: versions[0] })), versions.map((v) => h('option', { value: v }, v)));
+    const restart = h('input', { type: 'checkbox', checked: true });
+    modal({
+      title: t('Update players'),
+      body: [
+        h('div', { class: 'field' }, h('b', { class: 'small' }, t('Which screens?')), targetChips(tx, updateCount), count),
+        h('label', { class: 'row small' }, t('Version'), version),
+        h('label', { class: 'check' }, restart, h('span', {}, t('Restart Windows screens afterwards'),
+          h('div', { class: 'muted small' }, t('Recommended. Otherwise the player is started again in the signed-in user’s session. Linux screens always restart.')))),
+        h('p', { class: 'muted small', style: { margin: 0 } }, t('Screens that already have this version are skipped when you choose Newest. Each screen shows its progress on the Displays page.')),
+      ],
+      footer: (close) => [h('div', { class: 'spacer' }), h('button', { class: 'btn', onclick: close }, t('Cancel')),
+        h('button', { class: 'btn primary', onclick: async () => {
+          const ids = resolveIds();
+          if (!ids.length) return toast(t('No screens selected (or none connected yet).'), 'err');
+          try { const r = await api('/player-updates/push', { method: 'POST', body: { ids, version: version.value, restart: restart.checked } }); close(); toast(tn(r.queued, 'Updating {n} screen…', 'Updating {n} screens…'), 'ok'); await loadAll(); renderPage(); }
+          catch (e) { toast(e.message, 'err'); }
+        } }, icon('upload'), t('Update'))],
+    });
+  }
+  /** "Player 0.9.3 · Windows x64" and the state of the last update, for a display card. */
+  function playerVersionInfo(d) {
+    const u = d.update;
+    const label = {
+      queued: t('Update waiting'), connecting: t('Updating to {v}…', { v: u?.version }), restarting: t('Updated to {v}, restarting…', { v: u?.version }),
+      installed: t('Updated to {v}', { v: u?.version }), done: t('Updated to {v}', { v: u?.version }), current: t('Already up to date'), failed: t('Update failed'),
+    }[u?.state];
+    const cls = u?.state === 'failed' ? 'warn' : ['done', 'current', 'installed'].includes(u?.state) ? 'ok' : '';
+    return [
+      h('dt', {}, t('Player')),
+      h('dd', {}, d.app?.version ? `${d.app.version} · ${OS_LABEL[d.app.platform] || d.app.platform || ''} ${d.app.arch || ''}` : '—',
+        label ? [' ', h('span', { class: `badge ${cls}`, title: u.error || '' }, label)] : null,
+        u?.state === 'failed' && u.error ? h('div', { class: 'muted small' }, u.error,
+          /SSH key changed/.test(u.error) && isAdmin() ? [' ', h('a', { href: '#', onclick: async (e) => { e.preventDefault(); await api(`/displays/${d.id}/forget-host-key`, { method: 'POST' }); toast(t('SSH key forgotten; update again to trust the new one'), 'ok'); } }, t('Forget SSH key'))] : null) : null),
+    ];
+  }
+
   function rolloutCard(o) {
     const server = (o.serverUrls || [])[0] || location.origin;
     const json = () => JSON.stringify({ server, provisioningKey: o.provisioningKey, group: t('Reception'), playlist: state.playlists[0]?.name || t('Main') }, null, 2);
@@ -2395,6 +2506,7 @@
               } }, icon('refresh'), t('Re-convert all'))),
             isAdmin() ? fontReplacementsRow(o) : null),
           isAdmin() ? rolloutCard(o) : null,
+          isAdmin() ? playerUpdatesCard() : null,
           isAdmin() ? h('div', { class: 'card pad stack' }, h('h2', {}, t('Backup')),
             h('p', { class: 'muted', style: { margin: 0 } }, t('The database without passwords or media files. For a full backup, copy the data folder.')),
             h('div', {}, h('a', { class: 'btn', href: '/api/backup' }, t('Download backup (JSON)')))) : null)),

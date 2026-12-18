@@ -156,7 +156,58 @@ every day at a set time.
 > Windows restarts are allowed for normal users on Windows 10/11 Pro and Enterprise by default. If a policy
 > blocks it, the player restarts itself instead. Make sure the screen PC signs in automatically after a restart.
 
-## Web pages
+## Updating players from the server
+
+Like Acronis or PDQ Deploy, the KevCast server can install a new Player version on screens itself, also when the
+person signed in on the screen is not an administrator. An administrator enters an account once; the server connects
+to each screen with it, copies the installer over and installs it. The account stays on the server, encrypted with the
+server's key, and is never sent to screens.
+
+| Screens | How the server connects | Account |
+|---|---|---|
+| **Windows** | **WinRM** (PowerShell remoting), port 5985, or 5986 with HTTPS | A domain account in the screen's local **Administrators** group, e.g. `CORP\kevcast-admin` |
+| **Linux / Raspberry Pi** | **SSH**, port 22 | A user that may use `sudo` (or `root`) |
+| macOS | not supported yet: update with your MDM | – |
+
+### One-time setup
+
+**Windows screens** (for example with Group Policy or SCCM):
+- Turn on WinRM: `Enable-PSRemoting -Force`, or the GPO *Computer Configuration → Administrative Templates →
+  Windows Components → Windows Remote Management → WinRM Service → Allow remote server management through WinRM*.
+- Allow TCP 5985 (or 5986) in the firewall **from the KevCast server**.
+- Put the account in the local Administrators group (GPO *Restricted Groups* or *Local Users and Groups*). A domain
+  account works straight away. A *local* account also needs `LocalAccountTokenFilterPolicy = 1`, because Windows
+  otherwise strips its admin rights over the network.
+
+**Connect by computer name or IP address.** With *Computer name (domain)* the server uses the name the screen reports,
+with Kerberos: nothing else to set up in a domain. *IP address* works too (for example in a workgroup), but Windows
+then needs either **HTTPS** (a WinRM HTTPS listener on the screens) or the screens in the server's **TrustedHosts**:
+```powershell
+Set-Item WSMan:\localhost\Client\TrustedHosts -Value '10.0.20.*' -Force
+```
+
+**The KevCast server** uses PowerShell for WinRM:
+- On **Windows** that's built in.
+- On **Linux**, install PowerShell 7 (`pwsh`) and, once, its WinRM support:
+  `pwsh -Command "Install-Module PSWSMan -Force; Install-WSMan"` (as root).
+
+**Linux / Raspberry Pi screens**: `sudo apt install openssh-server` and a user that may use `sudo` with its password
+(the `pi` user on Raspberry Pi OS can). The server remembers each screen's SSH key the first time and refuses a
+different one later; after reinstalling a screen, click **Forget SSH key** on its card.
+
+### Updating
+
+1. **Settings → Player updates**: enter the accounts and click **Save accounts**.
+2. Get the installers: **Download the latest from GitHub** (the server needs internet access to github.com), or
+   **Upload installers…** with the `.msi`/`.exe` (Windows) and `.deb` (Linux) files from a release.
+3. **Displays → Update players**: choose the screens (all, a group or the ones you ticked), the version, and whether
+   Windows screens restart afterwards (recommended; otherwise the player is started again in the signed-in user's
+   session). Linux screens always restart.
+
+Each screen card shows its Player version and how the update goes: *Updating to …*, *Updated to …, restarting…*,
+*Updated to …* once the screen reports the new version, or *Update failed* with the reason. The server updates three
+screens at a time. Windows screens get the same kind of installer they were installed with (MSI or .exe).
+
 
 Web pages in a playlist or schedule are shown full-screen, using the **zoom** and **reload** settings from the Web Studio.
 

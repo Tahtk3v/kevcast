@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 ### Added
+- **Update players from the server**, like Acronis or PDQ. Under *Settings → Player updates* an administrator enters
+  an account for Windows screens (e.g. `DOMAIN\kevcast-admin`) and one for Linux/Raspberry Pi screens. *Displays →
+  Update players* then installs a new KevCast Player version on all screens, a group or a selection: over **WinRM**
+  (PowerShell remoting) on Windows and **SSH** with sudo on Linux, also when the signed-in user is not an
+  administrator. The account stays encrypted on the server and is never sent to screens. Installers come from the
+  GitHub releases (one click) or are uploaded. Screen cards show the Player version and the progress or error.
 - **KevCast Player stays in front of other windows.** Pop-ups from Software Center/SCCM, updaters or dialogs no longer
   cover the content: the player keeps the top position and takes the front back within about two seconds when
   something else grabs it. `"alwaysOnTop": false` in `player.json` switches it off. The roll-out guide lists the SCCM

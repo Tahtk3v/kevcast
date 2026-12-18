@@ -15,7 +15,8 @@
   "license": "MIT",
   "dependencies": {
     "express": "^5.1.0",
-    "multer": "^2.0.2"
+    "multer": "^2.0.2",
+    "ssh2": "^1.17.0"
   },
   "author": {
     "name": "Kevin B",

@@ -45,9 +45,9 @@ curl -b kc.txt http://server:8080/api/displays
 | GET | `/api/users` | – | `[{ id, username, name, role, playlists, createdAt, lastLogin, studio: { powerpoint, replaceFonts } }]` (never passwords). `playlists`: `null` for all playlists, or the ids an editor is limited to. `studio`: KevCast Studio on Windows converts PowerPoints with the user's own PowerPoint before uploading. |
 | POST | `/api/users` | `{ username, password, name?, role?, playlists?, studio? }` | The new user. `role` is `editor` (default) or `admin`. Usernames: letters, digits, `. _ @ -`; unique, ignoring case (409). |
 | PATCH | `/api/users/:id` | `{ name?, role?, password?, playlists?, studio? }` | The user. A new role or password ends that user's sessions. |
+| DELETE | `/api/users/:id` | – | `{ ok }`. Not yourself, and not the last administrator (400). |
 
 An editor limited to some playlists gets only those playlists, their schedule entries and the media they may see from `GET` calls; other ids answer 404. Changing displays or groups answers 403. Media records who uploaded it in `createdBy`.
-| DELETE | `/api/users/:id` | – | `{ ok }`. Not yourself, and not the last administrator (400). |
 
 ## Media (admin)
 
@@ -164,6 +164,22 @@ curl -b kc.txt -X PATCH -H 'Content-Type: application/json' \
 | DELETE | `/api/groups/:id` | – | `{ removedSchedules }`. Members leave the group; entries aimed only at it are deleted. |
 
 A display can be in several groups: `display.groups` is an array of names. Schedule entries target groups by name.
+
+## Player updates (admin)
+
+See [Updating players from the server](player.md#updating-players-from-the-server).
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| GET | `/api/player-updates` | – | `{ accounts: { windows: { user, port, https, connectBy, passwordSet }, linux: { user, port, passwordSet } }, installers: [{ file, version, platform, arch, type, size }] }` (never passwords) |
+| PUT | `/api/player-updates/accounts` | `{ windows?: { user, password?, port?, https?, connectBy?: "name" \| "address" }, linux?: { user, password?, port? } }` | The accounts. An empty password keeps the stored one; `null` removes an account. |
+| POST | `/api/player-updates/github` | `{ version?: "latest" \| "x.y.z" }` | `{ version, files }`: downloads the Windows and Linux Player installers of that release |
+| POST | `/api/player-updates/upload` | multipart `files` (`KevCast-Player-x.y.z-<os>-<arch>.<msi\|exe\|deb>`) | `{ added, rejected, installers }` |
+| DELETE | `/api/player-updates/installers/:file` | – | `{ ok }` |
+| POST | `/api/player-updates/push` | `{ ids?: [], group?, all?: true, version?: "latest" \| "x.y.z", restart?: true }` | `{ queued }`. Runs in the background, three screens at a time; each display gets `update: { state, version, error, at }` (`queued`, `connecting`, `restarting`, `installed`, `done`, `current`, `failed`) |
+| POST | `/api/displays/:id/forget-host-key` | – | `{ ok }`: trust a new SSH key for this (reinstalled) Linux screen |
+
+Displays with the Player app also carry `app: { version, platform, arch, hostname }`, reported with the heartbeat.
 
 ## Player API (display token)
 

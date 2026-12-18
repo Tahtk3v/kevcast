@@ -39,7 +39,7 @@ async function stageApp() {
     fs.cpSync(path.join(ROOT, item), path.join(app, item), { recursive: true });
   }
   // Pure-JS dependencies only, so staging on one OS works for every target.
-  execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: app, stdio: 'inherit', shell: process.platform === 'win32' });
+  execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['ci', '--omit=dev', '--omit=optional', '--no-audit', '--no-fund'], { cwd: app, stdio: 'inherit', shell: process.platform === 'win32' });
   // The installer icons travel with the server (used for shortcuts).
   fs.cpSync(path.join(ROOT, 'packaging', 'assets'), path.join(OUT, 'assets'), { recursive: true });
 }
