@@ -79,6 +79,16 @@ try {
     }
     Remove-Item $path -Force -ErrorAction SilentlyContinue
     if ($code -ne 0) { return 'installer exit code ' + $code }
+    # Installed earlier with the combined KevCast-Setup (C:\Program Files\KevCast\Player)? Then the separate Player
+    # installer just put a new copy in C:\Program Files\KevCast Player: remove the old copy and its shortcuts, and
+    # start the new one at sign-in for every user, as KevCast-Setup did.
+    $new = Join-Path $env:ProgramFiles 'KevCast Player\KevCast Player.exe'
+    $old = Join-Path $env:ProgramFiles 'KevCast\Player'
+    if ((Test-Path $new) -and (Test-Path (Join-Path $old 'KevCast Player.exe'))) {
+      Remove-Item $old -Recurse -Force -ErrorAction SilentlyContinue
+      Remove-Item (Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\KevCast\KevCast Player.lnk'), (Join-Path $env:PUBLIC 'Desktop\KevCast Player.lnk') -Force -ErrorAction SilentlyContinue
+      Set-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name 'KevCast Player' -Value ('"' + $new + '"')
+    }
     if ($restart) {
       shutdown.exe /r /t 20 /c 'KevCast Player was updated; restarting' | Out-Null
     } else {

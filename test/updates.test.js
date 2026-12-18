@@ -95,6 +95,7 @@ test('a Windows screen is updated over WinRM by its computer name, with the pass
   assert.ok(!Object.values(env).includes('S3cret!'), 'the password is not in the environment');
   assert.match(script, /New-PSSession/);
   assert.match(script, /Copy-Item .* -ToSession \$s/);
+  assert.match(script, /KevCast\\Player/, 'moves screens installed with KevCast-Setup to the separate Player');
   // By IP address over HTTPS when chosen; no restart.
   updates.setAccounts({ windows: { user: 'CORP\\kevcast-admin', password: '', https: true, connectBy: 'address' } });
   d.app.version = '0.9.2';

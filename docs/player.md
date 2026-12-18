@@ -199,7 +199,19 @@ different one later; after reinstalling a screen, click **Forget SSH key** on it
 
 1. **Settings → Player updates**: enter the accounts and click **Save accounts**.
 2. Get the installers: **Download the latest from GitHub** (the server needs internet access to github.com), or
-   **Upload installers…** with the `.msi`/`.exe` (Windows) and `.deb` (Linux) files from a release.
+   **Upload installers…** with these files from a [release](https://github.com/Tahtk3v/kevcast/releases), with their
+   names unchanged (the server reads the version, system and processor from the name):
+
+   | Screens | Upload |
+   |---|---|
+   | Windows | `KevCast-Player-x.y.z-win-x64.msi` **and** `KevCast-Player-x.y.z-win-x64.exe` |
+   | Linux PC (Intel/AMD) | `KevCast-Player-x.y.z-linux-amd64.deb` |
+   | Raspberry Pi 4/5 (64-bit) | `KevCast-Player-x.y.z-linux-arm64.deb` |
+
+   Not the combined `KevCast-Setup-…exe`, the `KevCast-Server-…` or the `KevCast-Studio-…` files. Each Windows screen
+   gets the kind it was installed with: the MSI where the Player came from the MSI (SCCM, Intune, GPO), the .exe
+   otherwise. A screen set up with the combined `KevCast-Setup` is moved to the separate Player: the old copy in
+   `C:\Program Files\KevCast\Player` is removed and the new one starts at sign-in in its place.
 3. **Displays → Update players**: choose the screens (all, a group or the ones you ticked), the version, and whether
    Windows screens restart afterwards (recommended; otherwise the player is started again in the signed-in user's
    session). Linux screens always restart.
