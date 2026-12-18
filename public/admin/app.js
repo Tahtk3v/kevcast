@@ -2287,7 +2287,23 @@
     const apps = () => state.displays.filter((d) => d.approved && isApp(d));
     const resolveIds = () => (!tx.displays.length && !tx.groups.length ? apps().map((d) => d.id)
       : apps().filter((d) => tx.displays.includes(d.id) || KevSchedule.groupsOf(d).some((g) => tx.groups.includes(g))).map((d) => d.id));
-    const updateCount = () => { count.textContent = tn(resolveIds().length, '{n} screen with the Player app selected', '{n} screens with the Player app selected'); };
+    // Screens that haven't said which system they run: skip them, or treat them as Windows / Linux.
+    const unknownBox = h('div', { class: 'field' });
+    let assume = '';
+    const unknownSel = h('select', { style: { width: 'auto' }, onchange: (e) => { assume = e.target.value; } },
+      h('option', { value: '' }, t('Skip them')),
+      h('option', { value: 'win32/x64' }, t('Windows (x64)')),
+      h('option', { value: 'linux/x64' }, t('Linux PC (x64)')),
+      h('option', { value: 'linux/arm64' }, t('Raspberry Pi / Linux (arm64)')));
+    const updateCount = () => {
+      const ids = resolveIds();
+      count.textContent = tn(ids.length, '{n} screen with the Player app selected', '{n} screens with the Player app selected');
+      const unknown = ids.filter((id) => !byId(state.displays, id)?.app?.platform).length;
+      unknownBox.hidden = !unknown;
+      unknownBox.replaceChildren(h('b', { class: 'small' }, tn(unknown, '{n} of them hasn’t reported its system', '{n} of them haven’t reported their system')),
+        h('label', { class: 'row small' }, t('Treat as'), unknownSel),
+        h('span', { class: 'hint' }, t('Only choose a system when you are sure: the wrong installer simply fails, nothing is changed on the screen.')));
+    };
     updateCount();
     const version = h('select', { style: { width: 'auto' } }, h('option', { value: 'latest' }, t('Newest ({v})', { v: versions[0] })), versions.map((v) => h('option', { value: v }, v)));
     const restart = h('input', { type: 'checkbox', checked: true });
@@ -2296,6 +2312,7 @@
       body: [
         h('div', { class: 'field' }, h('b', { class: 'small' }, t('Which screens?')), targetChips(tx, updateCount), count),
         h('label', { class: 'row small' }, t('Version'), version),
+        unknownBox,
         h('label', { class: 'check' }, restart, h('span', {}, t('Restart Windows screens afterwards'),
           h('div', { class: 'muted small' }, t('Recommended. Otherwise the player is started again in the signed-in user’s session. Linux screens always restart.')))),
         h('p', { class: 'muted small', style: { margin: 0 } }, t('Screens that already have this version are skipped when you choose Newest. Each screen shows its progress on the Displays page.')),
@@ -2304,7 +2321,7 @@
         h('button', { class: 'btn primary', onclick: async () => {
           const ids = resolveIds();
           if (!ids.length) return toast(t('No screens selected (or none connected yet).'), 'err');
-          try { const r = await api('/player-updates/push', { method: 'POST', body: { ids, version: version.value, restart: restart.checked } }); close(); toast(tn(r.queued, 'Updating {n} screen…', 'Updating {n} screens…'), 'ok'); await loadAll(); renderPage(); }
+          try { const r = await api('/player-updates/push', { method: 'POST', body: { ids, version: version.value, restart: restart.checked, assume: assume ? { platform: assume.split('/')[0], arch: assume.split('/')[1] } : null } }); close(); toast(tn(r.queued, 'Updating {n} screen…', 'Updating {n} screens…'), 'ok'); await loadAll(); renderPage(); }
           catch (e) { toast(e.message, 'err'); }
         } }, icon('upload'), t('Update'))],
     });

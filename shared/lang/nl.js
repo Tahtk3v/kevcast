@@ -847,4 +847,12 @@ KevI18n.add('nl', {
   "{n} screens with the Player app selected": "{n} schermen met de Player-app geselecteerd",
   "Updating {n} screen…": "{n} scherm wordt bijgewerkt…",
   "Updating {n} screens…": "{n} schermen worden bijgewerkt…",
+  "Skip them": "Overslaan",
+  "Windows (x64)": "Windows (x64)",
+  "Linux PC (x64)": "Linux-pc (x64)",
+  "Raspberry Pi / Linux (arm64)": "Raspberry Pi / Linux (arm64)",
+  "{n} of them hasn’t reported its system": "{n} daarvan heeft zijn systeem niet doorgegeven",
+  "{n} of them haven’t reported their system": "{n} daarvan hebben hun systeem niet doorgegeven",
+  "Treat as": "Behandelen als",
+  "Only choose a system when you are sure: the wrong installer simply fails, nothing is changed on the screen.": "Kies alleen een systeem als je het zeker weet: het verkeerde installatiebestand mislukt gewoon, er verandert niets op het scherm.",
 });

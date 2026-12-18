@@ -211,6 +211,7 @@ function publicDisplay(d) {
   const now = resolveSchedule(db.list('schedules'), { ...d, defaultPlaylistId: effectivePlaylistId }, new Date(), hasContentAt);
   return {
     ...rest, maintenance: maintenanceOf(d), online: isOnline(d),
+    app: updates.appOf(d), // version and system, also from the user agent when the Player hasn't reported them
     groupPlaylistId: groupPlaylist(d)?.id || null, effectivePlaylistId,
     scheduledPlaylistId: now.playlistId, scheduledMediaId: now.mediaId, scheduleId: now.scheduleId,
   };
@@ -1226,7 +1227,10 @@ admin.delete('/player-updates/installers/:file', adminOnly, (req, res) => (updat
 admin.post('/player-updates/push', adminOnly, (req, res) => {
   const list = selectDisplays(req.body || {});
   if (!list.length) return bad(res, 'Select at least one screen');
-  const opts = { version: /^\d+\.\d+\.\d+$/.test(req.body?.version) ? req.body.version : 'latest', restart: req.body?.restart !== false };
+  // Screens whose system is unknown can be treated as e.g. Windows x64 ("assume").
+  const a = req.body?.assume;
+  const assume = a && ['win32', 'linux'].includes(a.platform) ? { platform: a.platform, arch: ['x64', 'arm64'].includes(a.arch) ? a.arch : 'x64' } : null;
+  const opts = { version: /^\d+\.\d+\.\d+$/.test(req.body?.version) ? req.body.version : 'latest', restart: req.body?.restart !== false, assume };
   // A few at a time, so a big roll-out doesn't upload to every screen at once.
   const queue = [...list];
   for (const d of list) { d.update = { state: 'queued', version: opts.version, at: new Date().toISOString(), error: null }; }

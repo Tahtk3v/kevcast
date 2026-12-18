@@ -847,4 +847,12 @@ KevI18n.add('de', {
   "{n} screens with the Player app selected": "{n} Bildschirme mit der Player-App ausgewählt",
   "Updating {n} screen…": "{n} Bildschirm wird aktualisiert…",
   "Updating {n} screens…": "{n} Bildschirme werden aktualisiert…",
+  "Skip them": "Überspringen",
+  "Windows (x64)": "Windows (x64)",
+  "Linux PC (x64)": "Linux-PC (x64)",
+  "Raspberry Pi / Linux (arm64)": "Raspberry Pi / Linux (arm64)",
+  "{n} of them hasn’t reported its system": "{n} davon hat sein System nicht gemeldet",
+  "{n} of them haven’t reported their system": "{n} davon haben ihr System nicht gemeldet",
+  "Treat as": "Behandeln als",
+  "Only choose a system when you are sure: the wrong installer simply fails, nothing is changed on the screen.": "Wählen Sie ein System nur, wenn Sie sicher sind: Die falsche Installationsdatei schlägt einfach fehl, am Bildschirm ändert sich nichts.",
 });

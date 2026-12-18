@@ -208,11 +208,16 @@ function createUpdates({ dataDir, db, version, userAgent, onChange, powershell =
   }
 
   // --- pushing an update to a screen over SSH --------------------------------------------------------------
+  /** What a screen runs: what the Player reported, else what its user agent says ("KevCastPlayer/0.9.2 (win32; NAME)"). */
+  function appOf(d) {
+    if (d.app && d.app.platform) return d.app;
+    const m = /KevCastPlayer\/(\d+\.\d+\.\d+) \((win32|linux|darwin); ([^)]+)\)/.exec(d.userAgent || '');
+    return m ? { version: m[1], platform: m[2], arch: null, hostname: m[3].trim() } : { ...(d.app || {}) };
+  }
   /** Where to reach a screen: its last address (IPv4-mapped IPv6 turned into IPv4). */
   const hostOf = (d) => String(d.ip || '').replace(/^::ffff:/, '');
   /** The installer for this screen, for a version ('latest' = newest available). */
-  function pick(d, wantVersion, type) {
-    const app = d.app || {};
+  function pick(app, wantVersion, type) {
     const list = installers().filter((i) => i.platform === app.platform && i.arch === (app.arch || 'x64') && (!type || i.type === type));
     const v = wantVersion && wantVersion !== 'latest' ? wantVersion : list[0]?.version;
     return list.filter((i) => i.version === v);
@@ -226,21 +231,24 @@ function createUpdates({ dataDir, db, version, userAgent, onChange, powershell =
   }
 
   /** Update one screen. Resolves when done; the outcome is stored in d.update. */
-  function updateDisplay(d, { version: wantVersion = 'latest', restart = true, ssh = require('ssh2') } = {}) {
+  /** `assume`: { platform, arch } for screens whose system is unknown (chosen in the Update players dialog). */
+  function updateDisplay(d, { version: wantVersion = 'latest', restart = true, assume = null, ssh = require('ssh2') } = {}) {
     if (running.has(d.id)) return running.get(d.id);
     const job = (async () => {
-      const platform = d.app?.platform;
+      const known = appOf(d);
+      const app = known.platform ? { ...known, arch: known.arch || (assume?.platform === known.platform ? assume.arch : null) || 'x64' } : assume ? { ...known, ...assume } : known;
+      const platform = app.platform;
       const fail = (error) => setState(d, { state: 'failed', error });
       try {
-        if (!platform) return fail('This screen hasn\'t reported its system yet (the Player app does so within a minute of connecting); screens in a web browser can\'t be updated this way');
+        if (!platform) return fail('This screen\'s system is unknown. In Update players, choose what to treat such screens as (e.g. Windows). Screens in a web browser can\'t be updated this way');
         if (!['win32', 'linux'].includes(platform)) return fail('Updating macOS screens from the server isn\'t supported yet');
         const account = accountFor(platform);
         if (!account) return fail(platform === 'win32' ? 'Enter the account for Windows screens under Settings → Player updates' : 'Enter the account for Linux screens under Settings → Player updates');
-        const choices = pick(d, wantVersion);
-        if (!choices.length) return fail(`No KevCast Player ${wantVersion === 'latest' ? '' : wantVersion + ' '}installer for ${platform === 'win32' ? 'Windows' : 'Linux'} ${d.app.arch || 'x64'} on the server`);
+        const choices = pick(app, wantVersion);
+        if (!choices.length) return fail(`No KevCast Player ${wantVersion === 'latest' ? '' : wantVersion + ' '}installer for ${platform === 'win32' ? 'Windows' : 'Linux'} ${app.arch} on the server`);
         const target = choices[0].version;
-        if (d.app.version && !newer(target, d.app.version) && wantVersion === 'latest') return setState(d, { state: 'current', version: d.app.version, error: null });
-        const host = platform === 'win32' && account.connectBy !== 'address' && d.app.hostname ? d.app.hostname : hostOf(d);
+        if (app.version && !newer(target, app.version) && wantVersion === 'latest') return setState(d, { state: 'current', version: app.version, error: null });
+        const host = platform === 'win32' && account.connectBy !== 'address' && app.hostname ? app.hostname : hostOf(d);
         if (!host) return fail('The screen\'s address is unknown');
         setState(d, { state: 'connecting', version: target, error: null });
         if (platform === 'win32') await updateWindows(host, account, choices, restart);
@@ -356,7 +364,7 @@ function createUpdates({ dataDir, db, version, userAgent, onChange, powershell =
   /** Forget a screen's SSH key (after reinstalling it). */
   function forgetHostKey(id) { delete settings().hostKeys[id]; db.save('settings'); }
 
-  return { publicAccounts, setAccounts, installers, addUpload, remove, downloadFromGitHub, updateDisplay, forgetHostKey, running, parseInstaller, newer };
+  return { appOf, publicAccounts, setAccounts, installers, addUpload, remove, downloadFromGitHub, updateDisplay, forgetHostKey, running, parseInstaller, newer };
 }
 
 module.exports = { createUpdates, parseInstaller, WINRM_SCRIPT, runPowerShell };

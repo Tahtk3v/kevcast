@@ -11,6 +11,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   (PowerShell remoting) on Windows and **SSH** with sudo on Linux, also when the signed-in user is not an
   administrator. The account stays encrypted on the server and is never sent to screens. Installers come from the
   GitHub releases (one click) or are uploaded. Screen cards show the Player version and the progress or error.
+  Screens that haven't reported their system are recognised from their Player user agent; when even that is
+  missing, *Update players* lets you treat them as Windows, Linux PC or Raspberry Pi.
 - **KevCast Player stays in front of other windows.** Pop-ups from Software Center/SCCM, updaters or dialogs no longer
   cover the content: the player keeps the top position and takes the front back within about two seconds when
   something else grabs it. `"alwaysOnTop": false` in `player.json` switches it off. The roll-out guide lists the SCCM

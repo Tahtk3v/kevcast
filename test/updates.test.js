@@ -195,6 +195,29 @@ test('SSH errors are explained: no account, wrong password, no sudo, changed key
     assert.match(mac.update.error, /macOS/);
     const browser = { id: 'b1', ip: '127.0.0.1' };
     await updates.updateDisplay(browser);
-    assert.match(browser.update.error, /hasn't reported its system/);
+    assert.match(browser.update.error, /system is unknown/);
   } finally { scr.server.close(); }
+});
+
+test('screens that did not report their system: the user agent, or what the administrator chooses', async () => {
+  const ps = fakePowerShell(() => ({ code: 0, out: 'KC:probe:admin=True;msi=True\nKC:done:x\n', err: '' }));
+  const { updates } = setup({ powershell: ps.run });
+  updates.setAccounts({ windows: { user: 'CORP\\kevcast-admin', password: 'pw' } });
+  // The Player app's user agent names its version, system and computer.
+  const ua = { id: 'u1', ip: '10.0.0.9', userAgent: 'Mozilla/5.0 Chrome/140 KevCastPlayer/0.9.1 (win32; SCREEN-HALL)' };
+  assert.deepStrictEqual(updates.appOf(ua), { version: '0.9.1', platform: 'win32', arch: null, hostname: 'SCREEN-HALL' });
+  await updates.updateDisplay(ua);
+  assert.strictEqual(ua.update.state, 'restarting', ua.update.error);
+  assert.strictEqual(ps.calls[0].env.KC_HOST, 'SCREEN-HALL');
+  // Nothing known at all: skipped unless the administrator says what it is.
+  const unknown = { id: 'u2', ip: '10.0.0.10', userAgent: 'KevCastPlayer' };
+  await updates.updateDisplay(unknown);
+  assert.match(unknown.update.error, /system is unknown/);
+  await updates.updateDisplay(unknown, { assume: { platform: 'win32', arch: 'x64' } });
+  assert.strictEqual(unknown.update.state, 'restarting', unknown.update.error);
+  assert.strictEqual(ps.calls[1].env.KC_HOST, '10.0.0.10', 'no computer name known: its IP address');
+  // A screen that did report keeps its own system, whatever is assumed.
+  const known = { id: 'u3', ip: '10.0.0.11', app: { platform: 'linux', arch: 'arm64', version: '0.9.2' } };
+  await updates.updateDisplay(known, { assume: { platform: 'win32', arch: 'x64' } });
+  assert.match(known.update.error, /account for Linux screens/);
 });

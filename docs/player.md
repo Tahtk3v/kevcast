@@ -216,6 +216,11 @@ different one later; after reinstalling a screen, click **Forget SSH key** on it
    Windows screens restart afterwards (recommended; otherwise the player is started again in the signed-in user's
    session). Linux screens always restart.
 
+**Screens with an unknown system.** The server knows a screen's system from what the Player reports, or else from its
+user agent (`KevCastPlayer/0.9.2 (win32; SCREEN-NAME)`). When neither is there, the screen shows *Player —* and the
+*Update players* dialog asks what to treat such screens as: skip them (the default), Windows, Linux PC or Raspberry Pi.
+Choose only when you're sure; with the wrong choice the connection or installer simply fails and nothing changes.
+
 Each screen card shows its Player version and how the update goes: *Updating to …*, *Updated to …, restarting…*,
 *Updated to …* once the screen reports the new version, or *Update failed* with the reason. The server updates three
 screens at a time. Windows screens get the same kind of installer they were installed with (MSI or .exe).
