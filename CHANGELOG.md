@@ -4,6 +4,9 @@ All notable changes to KevCast are listed here. The format follows [Keep a Chang
 and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.10.1] - 2026-12-18
+0.9.3 was never published (GitHub had no macOS build machines); its fixes are part of this release.
 ### Added
 - **Update players from the server**, like Acronis or PDQ. Under *Settings → Player updates* an administrator enters
   an account for Windows screens (e.g. `DOMAIN\kevcast-admin`) and one for Linux/Raspberry Pi screens. *Displays →
@@ -21,9 +24,6 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - **Typing on the Settings page could be wiped out.** Screens reporting in made the Web Studio redraw the page, which
   cleared fields being filled in (for example the Player updates account). The Settings page is no longer redrawn
   in the background, and other pages wait while you type in a field.
-
-## [0.9.3] - 2026-12-16
-### Fixed
 - **KevCast Player ignored a `player.json` saved with a byte order mark** (as Notepad and PowerShell often do). It is
   read now, and a file that still can't be read (a JSON mistake) is named on the player's connect screen with the
   reason, instead of being ignored silently.

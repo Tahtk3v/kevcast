@@ -1,7 +1,7 @@
 {
   "name": "kevcast-desktop",
   "productName": "KevCast",
-  "version": "0.9.3",
+  "version": "0.10.1",
   "description": "KevCast Player (signage app for screens) and KevCast Studio (management app).",
   "author": {
     "name": "Kevin B",
