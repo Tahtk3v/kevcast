@@ -15,6 +15,10 @@ and versions follow [Semantic Versioning](https://semver.org/).
   cover the content: the player keeps the top position and takes the front back within about two seconds when
   something else grabs it. `"alwaysOnTop": false` in `player.json` switches it off. The roll-out guide lists the SCCM
   settings that keep those pop-ups off the screens.
+### Fixed
+- **Typing on the Settings page could be wiped out.** Screens reporting in made the Web Studio redraw the page, which
+  cleared fields being filled in (for example the Player updates account). The Settings page is no longer redrawn
+  in the background, and other pages wait while you type in a field.
 
 ## [0.9.3] - 2026-12-16
 ### Fixed

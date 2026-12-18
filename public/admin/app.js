@@ -140,6 +140,13 @@
 
   let events = null;
   let reloadTimer = null;
+  /** Someone is filling in a form: live updates (screens reporting in) must not redraw the page and wipe it.
+   *  The Settings page has nothing live, so it is never redrawn in the background. */
+  function editingOnPage() {
+    if (route().page === 'settings') return true;
+    const a = document.activeElement;
+    return !!(a && a.closest && a.closest('#page') && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+  }
   function connectEvents() {
     if (events) events.close();
     events = new EventSource('/api/events');
@@ -147,7 +154,7 @@
       clearTimeout(reloadTimer);
       reloadTimer = setTimeout(async () => {
         try { await loadAll(); } catch { return; }
-        if (!state.busy && !document.querySelector('.modal-back')) renderPage({ soft: true });
+        if (!state.busy && !document.querySelector('.modal-back') && !editingOnPage()) renderPage({ soft: true });
         updateNavBadges();
       }, 400);
     };
@@ -2264,7 +2271,9 @@
         h('div', { class: 'row wrap' }, ghBtn, h('button', { class: 'btn sm', onclick: () => fileIn.click() }, icon('upload'), t('Upload installers…')), fileIn),
         h('div', { class: 'muted small' }, t('Then choose Displays → Update players.')));
     };
-    loadPlayerUpdates().then(draw).catch((e) => card.replaceChildren(h('h2', {}, t('Player updates')), h('div', { class: 'alert' }, e.message)));
+    // Draw from what we have (no "Loading…" flash on a redraw); fetch it the first time only.
+    if (state.playerUpdates) draw(state.playerUpdates);
+    else loadPlayerUpdates().then(draw).catch((e) => card.replaceChildren(h('h2', {}, t('Player updates')), h('div', { class: 'alert' }, e.message)));
     return card;
   }
 
