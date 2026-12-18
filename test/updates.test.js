@@ -26,12 +26,13 @@ function fakeScreen({ user, password, answer, hostKey = ssh2.utils.generateKeyPa
         seen.commands.push(command);
         let input = '';
         stream.on('data', (b) => { input += b; });
-        setTimeout(() => {
+        // Answer once the client has sent all its input (it closes stdin), like a real command that reads it.
+        stream.once('end', () => {
           seen.stdin.push(input);
           const { out = '', code = 0 } = answer(command) || {};
           stream.write(out);
           stream.exit(code); stream.end();
-        }, 30);
+        });
       });
       session.on('sftp', (acc) => {
         const sftp = acc();
